@@ -69,10 +69,10 @@
       starterSpot: { x: 342, y: 110 },
       laterSpots: [
         { x: 618, y: 110 },
-        { x: 480, y: 295 },
-        { x: 480, y: 385 },
-        { x: 905, y: 300 },
-        { x: 48, y: 200 }
+        { x: 480, y: 295, switchId: "SW1" },
+        { x: 480, y: 385, switchId: "SW1" },
+        { x: 905, y: 300, switchId: "SW2" },
+        { x: 48, y: 200, switchId: "SW2" }
       ]
     }
   };
@@ -119,16 +119,20 @@
         active: true,
         resetValue: { x: starterSpot.x, y: starterSpot.y, r: 18, health: 100, state: "selected", active: true }
       },
-      ...laterSpots.map((spot) => ({
-        x: spot.x,
-        y: spot.y,
-        r: 18,
-        shape: "circle",
-        health: 100,
-        state: "idle",
-        active: currentLevel === 2,
-        resetValue: { x: spot.x, y: spot.y, r: 18, health: 100, state: "idle", active: currentLevel === 2 }
-      }))
+      ...laterSpots.map((spot) => {
+        const startsActive = currentLevel === 2 && !spot.switchId;
+        return {
+          x: spot.x,
+          y: spot.y,
+          r: 18,
+          shape: "circle",
+          health: 100,
+          state: "idle",
+          active: startsActive,
+          switchId: spot.switchId || null,
+          resetValue: { x: spot.x, y: spot.y, r: 18, health: 100, state: "idle", active: startsActive, switchId: spot.switchId || null }
+        };
+      })
     ];
   }
 
@@ -274,11 +278,16 @@
       }
     }
 
-    // Secondary environmental switches (Level 2)
+    // Secondary environmental switches (Level 2) — applied once per activation
     for (const sw of switches) {
       if (sw.state !== "completed" && Math.hypot(car.x - sw.x, car.y - sw.y) < sw.r + car.radius) {
         sw.state = "completed";
         score += 50;
+        for (const t of targets) {
+          if (t.switchId === sw.label) {
+            t.active = true;
+          }
+        }
       }
     }
 
@@ -425,14 +434,20 @@
       }
 
       if (!t.active) {
-        // Inactive / idle later hazard
+        // Inactive / idle later hazard (with matching switch symbol if gated)
         ctx.save();
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
         ctx.arc(t.x, t.y, t.r * 0.85, 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+        ctx.strokeStyle = t.switchId ? "rgba(168, 85, 247, 0.7)" : "rgba(148, 163, 184, 0.35)";
         ctx.lineWidth = 2;
         ctx.stroke();
+        if (t.switchId) {
+          ctx.fillStyle = "#e9d5ff";
+          ctx.font = "bold 9px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(t.switchId, t.x, t.y + 3);
+        }
         ctx.restore();
         continue;
       }
