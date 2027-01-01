@@ -29,11 +29,11 @@
     { x: 465, y: 420, w: 400, h: 80, color: "#233044" }
   ];
 
-  // Hydrant refill zones on streets
+  // Hydrant refill zones on streets (with position, shape, state, and resetValue)
   const hydrants = [
-    { x: 48, y: 270, r: 22 },
-    { x: 615, y: 212, r: 22 },
-    { x: 912, y: 390, r: 22 }
+    { x: 48, y: 270, r: 22, shape: "circle", state: "idle", resetValue: { x: 48, y: 270, r: 22, state: "idle" } },
+    { x: 615, y: 212, r: 22, shape: "circle", state: "idle", resetValue: { x: 615, y: 212, r: 22, state: "idle" } },
+    { x: 912, y: 390, r: 22, shape: "circle", state: "idle", resetValue: { x: 912, y: 390, r: 22, state: "idle" } }
   ];
 
   const keys = new Set();
@@ -68,14 +68,25 @@
       { x: 420, y: 460 }
     ];
     targets = [
-      { x: starterSpot.x, y: starterSpot.y, r: 18, health: 100, extinguished: false, active: true },
+      {
+        x: starterSpot.x,
+        y: starterSpot.y,
+        r: 18,
+        shape: "circle",
+        health: 100,
+        state: "selected", // "idle" | "selected" | "completed"
+        active: true,
+        resetValue: { x: starterSpot.x, y: starterSpot.y, r: 18, health: 100, state: "selected", active: true }
+      },
       ...laterSpots.map((spot) => ({
         x: spot.x,
         y: spot.y,
         r: 18,
+        shape: "circle",
         health: 100,
-        extinguished: false,
-        active: false
+        state: "idle",
+        active: false,
+        resetValue: { x: spot.x, y: spot.y, r: 18, health: 100, state: "idle", active: false }
       }))
     ];
   }
@@ -92,6 +103,12 @@
     car.angle = 0;
     car.water = 100;
     waterDrops = [];
+    for (const h of hydrants) {
+      h.x = h.resetValue.x;
+      h.y = h.resetValue.y;
+      h.r = h.resetValue.r;
+      h.state = h.resetValue.state;
+    }
     spawnTargets();
     updateHUD();
   }
@@ -169,11 +186,17 @@
     if (!blockedY) car.y = nextY;
     else car.vy *= -0.3;
 
-    // Refill water at hydrants
+    // Refill water at hydrants and update hydrant state
     for (const h of hydrants) {
       const dist = Math.hypot(car.x - h.x, car.y - h.y);
+      const pointerOver = pointer.active && Math.hypot(pointer.x - h.x, pointer.y - h.y) < h.r + 6;
       if (dist < h.r + car.radius) {
         car.water = Math.min(100, car.water + 45 * dt);
+        h.state = car.water >= 100 ? "completed" : "selected";
+      } else if (pointerOver) {
+        h.state = "selected";
+      } else {
+        h.state = "idle";
       }
     }
 
@@ -203,11 +226,12 @@
 
       let hit = false;
       for (const t of targets) {
-        if (t.active && !t.extinguished && Math.hypot(d.x - t.x, d.y - t.y) < t.r + 6) {
+        if (t.active && t.state !== "completed" && Math.hypot(d.x - t.x, d.y - t.y) < t.r + 6) {
           t.health -= 14;
+          t.state = "selected";
           hit = true;
           if (t.health <= 0) {
-            t.extinguished = true;
+            t.state = "completed";
             clearedTargets += 1;
             score += 100 + Math.ceil(timeLeft) * 2;
             if (showFirstHint) {
@@ -264,14 +288,22 @@
       ctx.strokeRect(b.x, b.y, b.w, b.h);
     }
 
-    // Hydrant zones
+    // Hydrant zones (idle, selected, completed)
     for (const h of hydrants) {
       ctx.beginPath();
       ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
+      if (h.state === "completed") {
+        ctx.fillStyle = "rgba(34, 197, 94, 0.25)";
+        ctx.strokeStyle = "#22c55e";
+      } else if (h.state === "selected") {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.42)";
+        ctx.strokeStyle = "#e0f2fe";
+      } else {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.2)";
+        ctx.strokeStyle = "#38bdf8";
+      }
       ctx.fill();
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 2;
+      ctx.lineWidth = h.state === "selected" ? 3 : 2;
       ctx.stroke();
 
       ctx.fillStyle = "#e0f2fe";
@@ -280,10 +312,10 @@
       ctx.fillText("H2O", h.x, h.y + 3);
     }
 
-    // Fire targets (active vs inactive later hazards)
+    // Fire targets (idle, selected, completed)
     for (let i = 0; i < targets.length; i++) {
       const t = targets[i];
-      if (t.extinguished) {
+      if (t.state === "completed") {
         ctx.beginPath();
         ctx.arc(t.x, t.y, t.r * 0.7, 0, Math.PI * 2);
         ctx.fillStyle = "rgba(34, 197, 94, 0.25)";
@@ -295,7 +327,7 @@
       }
 
       if (!t.active) {
-        // Inactive later hazard
+        // Inactive / idle later hazard
         ctx.save();
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
@@ -307,13 +339,22 @@
         continue;
       }
 
-      // Active high-contrast fire target
+      // Active target: selected vs idle
+      const isSelected = t.state === "selected" || (pointer.active && Math.hypot(pointer.x - t.x, pointer.y - t.y) < t.r + 10);
+      if (isSelected) {
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.r + 5, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.65)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
       ctx.beginPath();
       ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
-      ctx.fillStyle = "#f97316";
+      ctx.fillStyle = isSelected ? "#fb923c" : "#f97316";
       ctx.fill();
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = isSelected ? "#fef08a" : "#fde047";
+      ctx.lineWidth = isSelected ? 3.5 : 2.5;
       ctx.stroke();
 
       // Target health bar
