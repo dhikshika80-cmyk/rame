@@ -631,7 +631,12 @@
 
   window.addEventListener("blur", clearInputs);
 
-  startBtn.addEventListener("click", startGame);
+  startBtn.addEventListener("click", () => {
+    if (gameState === "ended") {
+      currentLevel = 1;
+    }
+    startGame();
+  });
   nextBtn.addEventListener("click", () => {
     currentLevel = 2;
     startGame();
