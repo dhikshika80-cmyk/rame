@@ -17,16 +17,16 @@
   const HEIGHT = canvas.height;
   const TOTAL_TARGETS = 5;
 
-  // City blocks (obstacles) creating a street grid for 960x540
+  // City blocks (muted background obstacles) creating a street grid for 960x540
   const buildings = [
-    { x: 95, y: 70, w: 165, h: 110, color: "#334155" },
-    { x: 350, y: 70, w: 220, h: 110, color: "#475569" },
-    { x: 660, y: 70, w: 205, h: 110, color: "#334155" },
-    { x: 95, y: 245, w: 165, h: 115, color: "#475569" },
-    { x: 350, y: 245, w: 220, h: 115, color: "#334155" },
-    { x: 660, y: 245, w: 205, h: 115, color: "#475569" },
-    { x: 95, y: 420, w: 280, h: 80, color: "#334155" },
-    { x: 465, y: 420, w: 400, h: 80, color: "#475569" }
+    { x: 95, y: 70, w: 165, h: 110, color: "#1e293b" },
+    { x: 350, y: 70, w: 220, h: 110, color: "#233044" },
+    { x: 660, y: 70, w: 205, h: 110, color: "#1e293b" },
+    { x: 95, y: 245, w: 165, h: 115, color: "#233044" },
+    { x: 350, y: 245, w: 220, h: 115, color: "#1e293b" },
+    { x: 660, y: 245, w: 205, h: 115, color: "#233044" },
+    { x: 95, y: 420, w: 280, h: 80, color: "#1e293b" },
+    { x: 465, y: 420, w: 400, h: 80, color: "#233044" }
   ];
 
   // Hydrant refill zones on streets
@@ -56,33 +56,35 @@
 
   let targets = [];
   let waterDrops = [];
+  let showFirstHint = true;
 
   function spawnTargets() {
-    const streetSpots = [
-      { x: 305, y: 125 },
+    // Guided starter target first, followed by later hazards (inactive until starter is cleared)
+    const starterSpot = { x: 305, y: 125 };
+    const laterSpots = [
       { x: 615, y: 125 },
       { x: 305, y: 305 },
       { x: 615, y: 305 },
-      { x: 420, y: 460 },
-      { x: 48, y: 390 },
-      { x: 912, y: 135 },
-      { x: 460, y: 212 }
+      { x: 420, y: 460 }
     ];
-    // Shuffle and pick TOTAL_TARGETS
-    const shuffled = streetSpots.sort(() => Math.random() - 0.5);
-    targets = shuffled.slice(0, TOTAL_TARGETS).map((spot) => ({
-      x: spot.x,
-      y: spot.y,
-      r: 18,
-      health: 100,
-      extinguished: false
-    }));
+    targets = [
+      { x: starterSpot.x, y: starterSpot.y, r: 18, health: 100, extinguished: false, active: true },
+      ...laterSpots.map((spot) => ({
+        x: spot.x,
+        y: spot.y,
+        r: 18,
+        health: 100,
+        extinguished: false,
+        active: false
+      }))
+    ];
   }
 
   function resetGame() {
     score = 0;
     clearedTargets = 0;
     timeLeft = 60;
+    showFirstHint = true;
     car.x = 45;
     car.y = 45;
     car.vx = 0;
@@ -201,13 +203,20 @@
 
       let hit = false;
       for (const t of targets) {
-        if (!t.extinguished && Math.hypot(d.x - t.x, d.y - t.y) < t.r + 6) {
+        if (t.active && !t.extinguished && Math.hypot(d.x - t.x, d.y - t.y) < t.r + 6) {
           t.health -= 14;
           hit = true;
           if (t.health <= 0) {
             t.extinguished = true;
             clearedTargets += 1;
             score += 100 + Math.ceil(timeLeft) * 2;
+            if (showFirstHint) {
+              showFirstHint = false;
+              // Activate later hazards after the guided starter target is cleared
+              for (const later of targets) {
+                later.active = true;
+              }
+            }
           }
           break;
         }
@@ -226,12 +235,12 @@
   }
 
   function draw() {
-    // Street asphalt background
-    ctx.fillStyle = "#1e293b";
+    // Low-contrast street asphalt background
+    ctx.fillStyle = "#141c2b";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
     // Subtle street lane markings
-    ctx.strokeStyle = "#334155";
+    ctx.strokeStyle = "#263244";
     ctx.lineWidth = 2;
     ctx.setLineDash([14, 14]);
     ctx.beginPath();
@@ -246,11 +255,11 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // City buildings
+    // Muted city buildings (background)
     for (const b of buildings) {
       ctx.fillStyle = b.color;
       ctx.fillRect(b.x, b.y, b.w, b.h);
-      ctx.strokeStyle = "#64748b";
+      ctx.strokeStyle = "#2d3b4e";
       ctx.lineWidth = 2;
       ctx.strokeRect(b.x, b.y, b.w, b.h);
     }
@@ -271,8 +280,9 @@
       ctx.fillText("H2O", h.x, h.y + 3);
     }
 
-    // Fire targets
-    for (const t of targets) {
+    // Fire targets (active vs inactive later hazards)
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
       if (t.extinguished) {
         ctx.beginPath();
         ctx.arc(t.x, t.y, t.r * 0.7, 0, Math.PI * 2);
@@ -284,9 +294,23 @@
         continue;
       }
 
+      if (!t.active) {
+        // Inactive later hazard
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.r * 0.85, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+
+      // Active high-contrast fire target
       ctx.beginPath();
       ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(239, 68, 68, 0.85)";
+      ctx.fillStyle = "#f97316";
       ctx.fill();
       ctx.strokeStyle = "#fde047";
       ctx.lineWidth = 3;
@@ -295,8 +319,21 @@
       // Target health bar
       ctx.fillStyle = "#0f172a";
       ctx.fillRect(t.x - 16, t.y - t.r - 10, 32, 5);
-      ctx.fillStyle = "#f97316";
+      ctx.fillStyle = "#fde047";
       ctx.fillRect(t.x - 16, t.y - t.r - 10, 32 * (Math.max(0, t.health) / 100), 5);
+
+      // Short hint on first interaction, removed after success
+      if (i === 0 && showFirstHint && gameState === "playing") {
+        ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+        ctx.fillRect(t.x - 110, t.y + t.r + 8, 220, 22);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(t.x - 110, t.y + t.r + 8, 220, 22);
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "bold 11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Aim & hold Space or Click to spray!", t.x, t.y + t.r + 23);
+      }
     }
 
     // Water stream particles
