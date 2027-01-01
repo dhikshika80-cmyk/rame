@@ -349,7 +349,8 @@
 
     updateHUD();
 
-    if (clearedTargets >= targets.length) {
+    const allSwitchesDone = switches.every((sw) => sw.state === "completed");
+    if (clearedTargets >= targets.length && allSwitchesDone) {
       endGame(true);
     }
   }
