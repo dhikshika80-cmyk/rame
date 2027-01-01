@@ -134,6 +134,29 @@
     overlay.classList.remove("hidden");
   }
 
+  function deployWaterBurst() {
+    if (gameState !== "playing" || car.water <= 0) return;
+    car.water = Math.max(0, car.water - 4);
+    const aimAngle = pointer.active
+      ? Math.atan2(pointer.y - car.y, pointer.x - car.x)
+      : car.angle;
+    const spread = (Math.random() - 0.5) * 0.2;
+    const speed = 340;
+    waterDrops.push({
+      x: car.x + Math.cos(aimAngle) * 18,
+      y: car.y + Math.sin(aimAngle) * 18,
+      vx: Math.cos(aimAngle + spread) * speed + car.vx * 0.3,
+      vy: Math.sin(aimAngle + spread) * speed + car.vy * 0.3,
+      life: 0.45
+    });
+  }
+
+  function clearInputs() {
+    keys.clear();
+    pointer.down = false;
+    pointer.active = false;
+  }
+
   function rectCircleCollide(rect, cx, cy, cr) {
     const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
     const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
@@ -200,10 +223,10 @@
       }
     }
 
-    // Deploy water with Spacebar or Pointer
+    // Deploy water with unified action (Spacebar or Pointer)
     if ((keys.has("Space") || pointer.down) && car.water > 0) {
       car.water = Math.max(0, car.water - 28 * dt);
-      const aimAngle = pointer.down && pointer.active
+      const aimAngle = pointer.active
         ? Math.atan2(pointer.y - car.y, pointer.x - car.x)
         : car.angle;
       const spread = (Math.random() - 0.5) * 0.25;
@@ -435,7 +458,10 @@
     pointer.x = pt.x;
     pointer.y = pt.y;
     pointer.active = true;
-    pointer.down = true;
+    if (!pointer.down) {
+      pointer.down = true;
+      deployWaterBurst();
+    }
   });
 
   window.addEventListener("pointerup", () => {
@@ -462,12 +488,17 @@
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
       e.preventDefault();
     }
+    if (e.code === "Space" && !keys.has("Space")) {
+      deployWaterBurst();
+    }
     keys.add(e.code);
   });
 
   window.addEventListener("keyup", (e) => {
     keys.delete(e.code);
   });
+
+  window.addEventListener("blur", clearInputs);
 
   startBtn.addEventListener("click", startGame);
   retryBtn.addEventListener("click", startGame);
