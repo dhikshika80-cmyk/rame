@@ -129,7 +129,9 @@
   function endGame(won) {
     gameState = "ended";
     overlayTitle.textContent = won ? "MISSION COMPLETE!" : "TIME'S UP!";
-    overlaySubtitle.textContent = `Final Score: ${score} | Targets Cleared: ${clearedTargets}/${TOTAL_TARGETS}`;
+    overlaySubtitle.textContent = won
+      ? `All ${TOTAL_TARGETS} fire targets extinguished! Final Score: ${score}`
+      : `Timer expired (${clearedTargets}/${TOTAL_TARGETS} targets cleared). Final Score: ${score}`;
     startBtn.textContent = "PLAY AGAIN";
     overlay.classList.remove("hidden");
   }
@@ -487,6 +489,10 @@
   window.addEventListener("keydown", (e) => {
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
       e.preventDefault();
+    }
+    if (e.code === "KeyR") {
+      startGame();
+      return;
     }
     if (e.code === "Space" && !keys.has("Space")) {
       deployWaterBurst();
