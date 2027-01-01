@@ -31,3 +31,10 @@ A 2D HTML5 Canvas fire-truck navigation and water-deployment game built with van
   - **Boundary Cases:** Out-of-range droplets expire at `0.45s` without damaging targets; spraying at `car.water <= 0` triggers `invalidFlash` without spawning droplets; `SW1`/`SW2` apply once per activation.
   - **Failure & 3 Restarts:** `timeLeft <= 0` triggers `TIME'S UP!` with progress; `RETRY` / `R` resets current stage; `PLAY AGAIN` restores L1; single `requestAnimationFrame(loop)` maintained.
 
+## Static Release Notes
+- **Bundle:** Self-contained static folder (`index.html`, `style.css`, `game.js`, `README.md`) using relative paths (`style.css`, `game.js`) with no debug overlays or external dependencies.
+- **Playable Objective:** Rapidly navigate city streets and deploy water at targets in Fire Truck Run across Level 1 (guided starter) and Level 2 (switches `SW1`/`SW2` + `55%` water cap).
+- **AI Assistance & Team Changes:** Built and iteratively refined with AI assistance (Antigravity) across project setup, `960×540` canvas layout, scene art, interactive objects, unified controls, Level 1/2 rules, motion feedback, and level flow.
+- **Open Issues:** Live browser playthrough and DevTools console check were not executed in this session (`chrome_devtools` MCP server unavailable; unsandboxed local HTTP server not permitted).
+
+
