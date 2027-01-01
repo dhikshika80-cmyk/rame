@@ -3,6 +3,7 @@
   const ctx = canvas.getContext("2d");
 
   const startBtn = document.getElementById("start-btn");
+  const retryBtn = document.getElementById("retry-btn");
   const overlay = document.getElementById("overlay");
   const overlayTitle = overlay.querySelector("h1");
   const overlaySubtitle = overlay.querySelector(".subtitle");
@@ -16,26 +17,27 @@
   const HEIGHT = canvas.height;
   const TOTAL_TARGETS = 5;
 
-  // City blocks (obstacles) creating a street grid
+  // City blocks (obstacles) creating a street grid for 960x540
   const buildings = [
-    { x: 90, y: 80, w: 150, h: 120, color: "#334155" },
-    { x: 330, y: 80, w: 210, h: 120, color: "#475569" },
-    { x: 630, y: 80, w: 180, h: 120, color: "#334155" },
-    { x: 90, y: 270, w: 150, h: 130, color: "#475569" },
-    { x: 330, y: 270, w: 210, h: 130, color: "#334155" },
-    { x: 630, y: 270, w: 180, h: 130, color: "#475569" },
-    { x: 90, y: 460, w: 260, h: 90, color: "#334155" },
-    { x: 440, y: 460, w: 370, h: 90, color: "#475569" }
+    { x: 95, y: 70, w: 165, h: 110, color: "#334155" },
+    { x: 350, y: 70, w: 220, h: 110, color: "#475569" },
+    { x: 660, y: 70, w: 205, h: 110, color: "#334155" },
+    { x: 95, y: 245, w: 165, h: 115, color: "#475569" },
+    { x: 350, y: 245, w: 220, h: 115, color: "#334155" },
+    { x: 660, y: 245, w: 205, h: 115, color: "#475569" },
+    { x: 95, y: 420, w: 280, h: 80, color: "#334155" },
+    { x: 465, y: 420, w: 400, h: 80, color: "#475569" }
   ];
 
   // Hydrant refill zones on streets
   const hydrants = [
-    { x: 45, y: 300, r: 22 },
-    { x: 585, y: 235, r: 22 },
-    { x: 855, y: 425, r: 22 }
+    { x: 48, y: 270, r: 22 },
+    { x: 615, y: 212, r: 22 },
+    { x: 912, y: 390, r: 22 }
   ];
 
   const keys = new Set();
+  const pointer = { x: WIDTH / 2, y: HEIGHT / 2, active: false, down: false };
   let gameState = "idle"; // "idle" | "playing" | "ended"
   let score = 0;
   let clearedTargets = 0;
@@ -57,14 +59,14 @@
 
   function spawnTargets() {
     const streetSpots = [
-      { x: 285, y: 140 },
-      { x: 585, y: 140 },
-      { x: 285, y: 335 },
-      { x: 585, y: 335 },
-      { x: 395, y: 505 },
-      { x: 45, y: 430 },
-      { x: 855, y: 150 },
-      { x: 430, y: 235 }
+      { x: 305, y: 125 },
+      { x: 615, y: 125 },
+      { x: 305, y: 305 },
+      { x: 615, y: 305 },
+      { x: 420, y: 460 },
+      { x: 48, y: 390 },
+      { x: 912, y: 135 },
+      { x: 460, y: 212 }
     ];
     // Shuffle and pick TOTAL_TARGETS
     const shuffled = streetSpots.sort(() => Math.random() - 0.5);
@@ -173,16 +175,19 @@
       }
     }
 
-    // Deploy water with Spacebar
-    if (keys.has("Space") && car.water > 0) {
+    // Deploy water with Spacebar or Pointer
+    if ((keys.has("Space") || pointer.down) && car.water > 0) {
       car.water = Math.max(0, car.water - 28 * dt);
+      const aimAngle = pointer.down && pointer.active
+        ? Math.atan2(pointer.y - car.y, pointer.x - car.x)
+        : car.angle;
       const spread = (Math.random() - 0.5) * 0.25;
       const speed = 340;
       waterDrops.push({
-        x: car.x + Math.cos(car.angle) * 18,
-        y: car.y + Math.sin(car.angle) * 18,
-        vx: Math.cos(car.angle + spread) * speed + car.vx * 0.3,
-        vy: Math.sin(car.angle + spread) * speed + car.vy * 0.3,
+        x: car.x + Math.cos(aimAngle) * 18,
+        y: car.y + Math.sin(aimAngle) * 18,
+        vx: Math.cos(aimAngle + spread) * speed + car.vx * 0.3,
+        vy: Math.sin(aimAngle + spread) * speed + car.vy * 0.3,
         life: 0.45
       });
     }
@@ -230,14 +235,14 @@
     ctx.lineWidth = 2;
     ctx.setLineDash([14, 14]);
     ctx.beginPath();
-    ctx.moveTo(0, 235);
-    ctx.lineTo(WIDTH, 235);
-    ctx.moveTo(0, 430);
-    ctx.lineTo(WIDTH, 430);
-    ctx.moveTo(285, 0);
-    ctx.lineTo(285, HEIGHT);
-    ctx.moveTo(585, 0);
-    ctx.lineTo(585, HEIGHT);
+    ctx.moveTo(0, 212);
+    ctx.lineTo(WIDTH, 212);
+    ctx.moveTo(0, 390);
+    ctx.lineTo(WIDTH, 390);
+    ctx.moveTo(305, 0);
+    ctx.lineTo(305, HEIGHT);
+    ctx.moveTo(615, 0);
+    ctx.lineTo(615, HEIGHT);
     ctx.stroke();
     ctx.setLineDash([]);
 
@@ -315,7 +320,54 @@
     ctx.fillRect(-10, -4, 8, 8);
 
     ctx.restore();
+
+    // Mapped pointer reticle
+    if (pointer.active && gameState === "playing") {
+      ctx.save();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(pointer.x, pointer.y, 10, 0, Math.PI * 2);
+      ctx.moveTo(pointer.x - 14, pointer.y);
+      ctx.lineTo(pointer.x + 14, pointer.y);
+      ctx.moveTo(pointer.x, pointer.y - 14);
+      ctx.lineTo(pointer.x, pointer.y + 14);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
+
+  function getCanvasPoint(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * canvas.width,
+      y: ((clientY - rect.top) / rect.height) * canvas.height
+    };
+  }
+
+  canvas.addEventListener("pointermove", (e) => {
+    const pt = getCanvasPoint(e.clientX, e.clientY);
+    pointer.x = pt.x;
+    pointer.y = pt.y;
+    pointer.active = true;
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    const pt = getCanvasPoint(e.clientX, e.clientY);
+    pointer.x = pt.x;
+    pointer.y = pt.y;
+    pointer.active = true;
+    pointer.down = true;
+  });
+
+  window.addEventListener("pointerup", () => {
+    pointer.down = false;
+  });
+
+  canvas.addEventListener("pointerleave", () => {
+    pointer.active = false;
+    pointer.down = false;
+  });
 
   // Single requestAnimationFrame loop
   function loop(timestamp) {
@@ -340,6 +392,7 @@
   });
 
   startBtn.addEventListener("click", startGame);
+  retryBtn.addEventListener("click", startGame);
 
   resetGame();
   requestAnimationFrame(loop);
