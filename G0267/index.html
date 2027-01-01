@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0267 — City Fire &amp; Water Rescue</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <header id="hud">
+      <div class="hud-item">
+        <span class="hud-label">SCORE</span>
+        <span id="score-val" class="hud-value">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">TARGETS</span>
+        <span id="targets-val" class="hud-value">0 / 5</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">WATER</span>
+        <div class="meter-track">
+          <div id="water-bar" class="meter-fill"></div>
+        </div>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">TIME</span>
+        <span id="time-val" class="hud-value">60</span>
+      </div>
+    </header>
+
+    <div id="canvas-wrap">
+      <canvas id="game-canvas" width="900" height="600"></canvas>
+
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <h1>G0267: CITY WATER RUN</h1>
+          <p class="subtitle">Navigate the city streets and deploy water at active fire targets!</p>
+          <ul class="controls-list">
+            <li><strong>Drive:</strong> W / A / S / D or Arrow Keys</li>
+            <li><strong>Deploy Water:</strong> Spacebar</li>
+            <li><strong>Refill Water:</strong> Drive over blue Hydrant zones</li>
+          </ul>
+          <button id="start-btn" type="button">START MISSION</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
