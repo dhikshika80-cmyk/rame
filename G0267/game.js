@@ -17,6 +17,7 @@
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
   const TOTAL_TARGETS = 5;
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const LEVELS = {
     1: {
@@ -101,7 +102,8 @@
     vy: 0,
     angle: 0,
     radius: 14,
-    water: 100
+    water: 100,
+    invalidFlash: 0
   };
 
   let targets = [];
@@ -193,7 +195,11 @@
   }
 
   function deployWaterBurst() {
-    if (gameState !== "playing" || car.water <= 0) return;
+    if (gameState !== "playing") return;
+    if (car.water <= 0) {
+      car.invalidFlash = 0.35;
+      return;
+    }
     car.water = Math.max(0, car.water - 4);
     const aimAngle = pointer.active
       ? Math.atan2(pointer.y - car.y, pointer.x - car.x)
@@ -296,8 +302,20 @@
       }
     }
 
+    // Decay feedback timers
+    if (car.invalidFlash > 0) car.invalidFlash = Math.max(0, car.invalidFlash - dt);
+    for (const t of targets) {
+      if (t.hitFlash > 0) t.hitFlash = Math.max(0, t.hitFlash - dt * 3);
+      if (t.state === "completed" && t.completePulse < 1) {
+        t.completePulse = Math.min(1, (t.completePulse || 0) + dt * 3);
+      }
+    }
+
     // Deploy water with unified action (Spacebar or Pointer)
-    if ((keys.has("Space") || pointer.down) && car.water > 0) {
+    if ((keys.has("Space") || pointer.down)) {
+      if (car.water <= 0) {
+        car.invalidFlash = 0.25;
+      } else {
       car.water = Math.max(0, car.water - cfg.sprayCost * dt);
       const aimAngle = pointer.active
         ? Math.atan2(pointer.y - car.y, pointer.x - car.x)
@@ -311,6 +329,7 @@
         vy: Math.sin(aimAngle + spread) * speed + car.vy * 0.3,
         life: 0.45
       });
+      }
     }
 
     // Update water particles
@@ -325,9 +344,11 @@
         if (t.active && t.state !== "completed" && Math.hypot(d.x - t.x, d.y - t.y) < t.r + 6) {
           t.health -= 14;
           t.state = "selected";
+          t.hitFlash = 1;
           hit = true;
           if (t.health <= 0) {
             t.state = "completed";
+            t.completePulse = 0;
             clearedTargets += 1;
             score += 100 + Math.ceil(timeLeft) * 2;
             if (showFirstHint) {
@@ -429,12 +450,13 @@
     for (let i = 0; i < targets.length; i++) {
       const t = targets[i];
       if (t.state === "completed") {
+        const pulseR = prefersReducedMotion ? t.r * 0.7 : t.r * (0.7 + (t.completePulse || 0) * 0.25);
         ctx.beginPath();
-        ctx.arc(t.x, t.y, t.r * 0.7, 0, Math.PI * 2);
+        ctx.arc(t.x, t.y, pulseR, 0, Math.PI * 2);
         ctx.fillStyle = "rgba(34, 197, 94, 0.25)";
         ctx.fill();
         ctx.strokeStyle = "#22c55e";
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 3;
         ctx.stroke();
         continue;
       }
@@ -506,8 +528,17 @@
 
     // Player fire truck
     ctx.save();
-    ctx.translate(car.x, car.y);
+    const shakeX = !prefersReducedMotion && car.invalidFlash > 0 ? Math.sin(car.invalidFlash * 60) * 2.5 : 0;
+    ctx.translate(car.x + shakeX, car.y);
     ctx.rotate(car.angle);
+
+    if (car.invalidFlash > 0) {
+      ctx.beginPath();
+      ctx.arc(0, 0, car.radius + 5, 0, Math.PI * 2);
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
 
     ctx.fillStyle = "#ef4444";
     ctx.fillRect(-16, -10, 32, 20);
