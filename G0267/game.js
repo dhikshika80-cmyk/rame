@@ -3,6 +3,7 @@
   const ctx = canvas.getContext("2d");
 
   const startBtn = document.getElementById("start-btn");
+  const nextBtn = document.getElementById("next-btn");
   const retryBtn = document.getElementById("retry-btn");
   const overlay = document.getElementById("overlay");
   const overlayTitle = overlay.querySelector("h1");
@@ -17,24 +18,69 @@
   const HEIGHT = canvas.height;
   const TOTAL_TARGETS = 5;
 
-  // City blocks (muted background obstacles) creating a street grid for 960x540
-  const buildings = [
-    { x: 95, y: 70, w: 165, h: 110, color: "#1e293b" },
-    { x: 350, y: 70, w: 220, h: 110, color: "#233044" },
-    { x: 660, y: 70, w: 205, h: 110, color: "#1e293b" },
-    { x: 95, y: 245, w: 165, h: 115, color: "#233044" },
-    { x: 350, y: 245, w: 220, h: 115, color: "#1e293b" },
-    { x: 660, y: 245, w: 205, h: 115, color: "#233044" },
-    { x: 95, y: 420, w: 280, h: 80, color: "#1e293b" },
-    { x: 465, y: 420, w: 400, h: 80, color: "#233044" }
-  ];
+  const LEVELS = {
+    1: {
+      timeLimit: 60,
+      waterCap: 100,
+      buildings: [
+        { x: 95, y: 70, w: 165, h: 110, color: "#1e293b" },
+        { x: 350, y: 70, w: 220, h: 110, color: "#233044" },
+        { x: 660, y: 70, w: 205, h: 110, color: "#1e293b" },
+        { x: 95, y: 245, w: 165, h: 115, color: "#233044" },
+        { x: 350, y: 245, w: 220, h: 115, color: "#1e293b" },
+        { x: 660, y: 245, w: 205, h: 115, color: "#233044" },
+        { x: 95, y: 420, w: 280, h: 80, color: "#1e293b" },
+        { x: 465, y: 420, w: 400, h: 80, color: "#233044" }
+      ],
+      hydrants: [
+        { x: 48, y: 270, r: 22, shape: "circle", state: "idle" },
+        { x: 615, y: 212, r: 22, shape: "circle", state: "idle" },
+        { x: 912, y: 390, r: 22, shape: "circle", state: "idle" }
+      ],
+      switches: [],
+      starterSpot: { x: 305, y: 125 },
+      laterSpots: [
+        { x: 615, y: 125 },
+        { x: 305, y: 305 },
+        { x: 615, y: 305 },
+        { x: 420, y: 460 }
+      ]
+    },
+    2: {
+      timeLimit: 75,
+      waterCap: 55, // Strict resource cap
+      buildings: [
+        { x: 110, y: 65, w: 190, h: 95, color: "#1e293b" },
+        { x: 385, y: 65, w: 190, h: 160, color: "#233044" },
+        { x: 660, y: 65, w: 190, h: 95, color: "#1e293b" },
+        { x: 110, y: 235, w: 190, h: 120, color: "#233044" },
+        { x: 660, y: 235, w: 190, h: 120, color: "#233044" },
+        { x: 110, y: 420, w: 320, h: 75, color: "#1e293b" },
+        { x: 520, y: 420, w: 330, h: 75, color: "#1e293b" }
+      ],
+      hydrants: [
+        { x: 48, y: 460, r: 22, shape: "circle", state: "idle" },
+        { x: 910, y: 140, r: 22, shape: "circle", state: "idle" }
+      ],
+      switches: [
+        { x: 342, y: 200, r: 16, shape: "circle", state: "idle", label: "SW1" },
+        { x: 618, y: 385, r: 16, shape: "circle", state: "idle", label: "SW2" }
+      ],
+      starterSpot: { x: 342, y: 110 },
+      laterSpots: [
+        { x: 618, y: 110 },
+        { x: 480, y: 295 },
+        { x: 480, y: 385 },
+        { x: 905, y: 300 },
+        { x: 48, y: 200 }
+      ]
+    }
+  };
 
-  // Hydrant refill zones on streets (with position, shape, state, and resetValue)
-  const hydrants = [
-    { x: 48, y: 270, r: 22, shape: "circle", state: "idle", resetValue: { x: 48, y: 270, r: 22, state: "idle" } },
-    { x: 615, y: 212, r: 22, shape: "circle", state: "idle", resetValue: { x: 615, y: 212, r: 22, state: "idle" } },
-    { x: 912, y: 390, r: 22, shape: "circle", state: "idle", resetValue: { x: 912, y: 390, r: 22, state: "idle" } }
-  ];
+  let currentLevel = 1;
+  let buildings = LEVELS[1].buildings;
+  let hydrants = LEVELS[1].hydrants.map((h) => ({ ...h, resetValue: { ...h } }));
+  let switches = [];
 
   const keys = new Set();
   const pointer = { x: WIDTH / 2, y: HEIGHT / 2, active: false, down: false };
@@ -59,14 +105,9 @@
   let showFirstHint = true;
 
   function spawnTargets() {
-    // Guided starter target first, followed by later hazards (inactive until starter is cleared)
-    const starterSpot = { x: 305, y: 125 };
-    const laterSpots = [
-      { x: 615, y: 125 },
-      { x: 305, y: 305 },
-      { x: 615, y: 305 },
-      { x: 420, y: 460 }
-    ];
+    const cfg = LEVELS[currentLevel];
+    const starterSpot = cfg.starterSpot;
+    const laterSpots = cfg.laterSpots;
     targets = [
       {
         x: starterSpot.x,
@@ -85,37 +126,37 @@
         shape: "circle",
         health: 100,
         state: "idle",
-        active: false,
-        resetValue: { x: spot.x, y: spot.y, r: 18, health: 100, state: "idle", active: false }
+        active: currentLevel === 2,
+        resetValue: { x: spot.x, y: spot.y, r: 18, health: 100, state: "idle", active: currentLevel === 2 }
       }))
     ];
   }
 
   function resetGame() {
+    const cfg = LEVELS[currentLevel];
+    buildings = cfg.buildings;
+    hydrants = cfg.hydrants.map((h) => ({ ...h, resetValue: { ...h } }));
+    switches = cfg.switches.map((s) => ({ ...s, resetValue: { ...s } }));
     score = 0;
     clearedTargets = 0;
-    timeLeft = 60;
-    showFirstHint = true;
+    timeLeft = cfg.timeLimit;
+    showFirstHint = currentLevel === 1;
     car.x = 45;
     car.y = 45;
     car.vx = 0;
     car.vy = 0;
     car.angle = 0;
-    car.water = 100;
+    car.water = cfg.waterCap;
     waterDrops = [];
-    for (const h of hydrants) {
-      h.x = h.resetValue.x;
-      h.y = h.resetValue.y;
-      h.r = h.resetValue.r;
-      h.state = h.resetValue.state;
-    }
+    clearInputs();
     spawnTargets();
     updateHUD();
   }
 
   function updateHUD() {
+    const total = targets.length || TOTAL_TARGETS;
     scoreVal.textContent = String(score);
-    targetsVal.textContent = `${clearedTargets} / ${TOTAL_TARGETS}`;
+    targetsVal.textContent = `${clearedTargets} / ${total}`;
     waterBar.style.width = `${Math.max(0, Math.min(100, car.water))}%`;
     timeVal.textContent = String(Math.ceil(timeLeft));
   }
@@ -123,16 +164,23 @@
   function startGame() {
     resetGame();
     gameState = "playing";
+    nextBtn.classList.add("hidden");
     overlay.classList.add("hidden");
   }
 
   function endGame(won) {
     gameState = "ended";
-    overlayTitle.textContent = won ? "MISSION COMPLETE!" : "TIME'S UP!";
+    const total = targets.length || TOTAL_TARGETS;
+    overlayTitle.textContent = won ? `LEVEL ${currentLevel} COMPLETE!` : "TIME'S UP!";
     overlaySubtitle.textContent = won
-      ? `All ${TOTAL_TARGETS} fire targets extinguished! Final Score: ${score}`
-      : `Timer expired (${clearedTargets}/${TOTAL_TARGETS} targets cleared). Final Score: ${score}`;
+      ? `All ${total} fire targets extinguished! Final Score: ${score}`
+      : `Timer expired (${clearedTargets}/${total} targets cleared). Final Score: ${score}`;
     startBtn.textContent = "PLAY AGAIN";
+    if (won && currentLevel === 1) {
+      nextBtn.classList.remove("hidden");
+    } else {
+      nextBtn.classList.add("hidden");
+    }
     overlay.classList.remove("hidden");
   }
 
@@ -211,17 +259,26 @@
     if (!blockedY) car.y = nextY;
     else car.vy *= -0.3;
 
-    // Refill water at hydrants and update hydrant state
+    // Refill water at hydrants (respecting strict resource cap) and update hydrant state
+    const waterCap = LEVELS[currentLevel].waterCap;
     for (const h of hydrants) {
       const dist = Math.hypot(car.x - h.x, car.y - h.y);
       const pointerOver = pointer.active && Math.hypot(pointer.x - h.x, pointer.y - h.y) < h.r + 6;
       if (dist < h.r + car.radius) {
-        car.water = Math.min(100, car.water + 45 * dt);
-        h.state = car.water >= 100 ? "completed" : "selected";
+        car.water = Math.min(waterCap, car.water + 45 * dt);
+        h.state = car.water >= waterCap ? "completed" : "selected";
       } else if (pointerOver) {
         h.state = "selected";
       } else {
         h.state = "idle";
+      }
+    }
+
+    // Secondary environmental switches (Level 2)
+    for (const sw of switches) {
+      if (sw.state !== "completed" && Math.hypot(car.x - sw.x, car.y - sw.y) < sw.r + car.radius) {
+        sw.state = "completed";
+        score += 50;
       }
     }
 
@@ -278,7 +335,7 @@
 
     updateHUD();
 
-    if (clearedTargets >= TOTAL_TARGETS) {
+    if (clearedTargets >= targets.length) {
       endGame(true);
     }
   }
@@ -335,6 +392,22 @@
       ctx.font = "bold 10px sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("H2O", h.x, h.y + 3);
+    }
+
+    // Secondary environmental switches (Level 2)
+    for (const sw of switches) {
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+      ctx.fillStyle = sw.state === "completed" ? "rgba(34, 197, 94, 0.3)" : "rgba(168, 85, 247, 0.3)";
+      ctx.fill();
+      ctx.strokeStyle = sw.state === "completed" ? "#22c55e" : "#a855f7";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 9px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(sw.label, sw.x, sw.y + 3);
     }
 
     // Fire targets (idle, selected, completed)
@@ -507,6 +580,10 @@
   window.addEventListener("blur", clearInputs);
 
   startBtn.addEventListener("click", startGame);
+  nextBtn.addEventListener("click", () => {
+    currentLevel = 2;
+    startGame();
+  });
   retryBtn.addEventListener("click", startGame);
 
   resetGame();
