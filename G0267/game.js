@@ -22,6 +22,8 @@
     1: {
       timeLimit: 60,
       waterCap: 100,
+      refillRate: 45,
+      sprayCost: 28,
       buildings: [
         { x: 95, y: 70, w: 165, h: 110, color: "#1e293b" },
         { x: 350, y: 70, w: 220, h: 110, color: "#233044" },
@@ -49,6 +51,8 @@
     2: {
       timeLimit: 75,
       waterCap: 55, // Strict resource cap
+      refillRate: 40,
+      sprayCost: 28,
       buildings: [
         { x: 110, y: 65, w: 190, h: 95, color: "#1e293b" },
         { x: 385, y: 65, w: 190, h: 160, color: "#233044" },
@@ -264,12 +268,13 @@
     else car.vy *= -0.3;
 
     // Refill water at hydrants (respecting strict resource cap) and update hydrant state
-    const waterCap = LEVELS[currentLevel].waterCap;
+    const cfg = LEVELS[currentLevel];
+    const waterCap = cfg.waterCap;
     for (const h of hydrants) {
       const dist = Math.hypot(car.x - h.x, car.y - h.y);
       const pointerOver = pointer.active && Math.hypot(pointer.x - h.x, pointer.y - h.y) < h.r + 6;
       if (dist < h.r + car.radius) {
-        car.water = Math.min(waterCap, car.water + 45 * dt);
+        car.water = Math.min(waterCap, car.water + cfg.refillRate * dt);
         h.state = car.water >= waterCap ? "completed" : "selected";
       } else if (pointerOver) {
         h.state = "selected";
@@ -293,7 +298,7 @@
 
     // Deploy water with unified action (Spacebar or Pointer)
     if ((keys.has("Space") || pointer.down) && car.water > 0) {
-      car.water = Math.max(0, car.water - 28 * dt);
+      car.water = Math.max(0, car.water - cfg.sprayCost * dt);
       const aimAngle = pointer.active
         ? Math.atan2(pointer.y - car.y, pointer.x - car.x)
         : car.angle;
